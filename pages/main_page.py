@@ -42,6 +42,72 @@ class HeaderPage(BasePage):
     def check_page_title(self):
         return self.check_element(HeaderLocators.header_title)
 
+    @allure.step('Проверка атрибутов логотипа Самоката')
+    def get_scooter_logo_attributes(self):
+        """
+        Получение атрибутов логотипа Самоката
+        """
+        scooter_logo = self.find_and_wait_locator(HeaderLocators.scooter_logo)
+        return {
+            'tag_name': scooter_logo.tag_name,
+            'href': scooter_logo.get_attribute('href'),
+            'target': scooter_logo.get_attribute('target')
+        }
+
+    @allure.step('Проверка атрибутов логотипа Яндекса')
+    def get_yandex_logo_attributes(self):
+        """
+        Получение атрибутов логотипа Яндекса
+        """
+        yandex_logo = self.find_and_wait_locator(HeaderLocators.yandex_logo)
+        return {
+            'tag_name': yandex_logo.tag_name,
+            'href': yandex_logo.get_attribute('href'),
+            'target': yandex_logo.get_attribute('target')
+        }
+
+    @allure.step('Проверка что логотип является ссылкой')
+    def is_logo_link(self, logo_type):
+        """
+        Проверка что логотип является ссылкой
+        """
+        if logo_type == 'scooter':
+            attributes = self.get_scooter_logo_attributes()
+        elif logo_type == 'yandex':
+            attributes = self.get_yandex_logo_attributes()
+        else:
+            raise ValueError(f"Неизвестный тип логотипа: {logo_type}")
+        
+        return attributes['tag_name'] == 'a'
+
+    @allure.step('Проверка target атрибута логотипа')
+    def get_logo_target(self, logo_type):
+        """
+        Получение target атрибута логотипа
+        """
+        if logo_type == 'scooter':
+            attributes = self.get_scooter_logo_attributes()
+        elif logo_type == 'yandex':
+            attributes = self.get_yandex_logo_attributes()
+        else:
+            raise ValueError(f"Неизвестный тип логотипа: {logo_type}")
+        
+        return attributes['target']
+
+    @allure.step('Проверка href атрибута логотипа')
+    def get_logo_href(self, logo_type):
+        """
+        Получение href атрибута логотипа
+        """
+        if logo_type == 'scooter':
+            attributes = self.get_scooter_logo_attributes()
+        elif logo_type == 'yandex':
+            attributes = self.get_yandex_logo_attributes()
+        else:
+            raise ValueError(f"Неизвестный тип логотипа: {logo_type}")
+        
+        return attributes['href']
+
 
 class MainPage(BasePage):
     """

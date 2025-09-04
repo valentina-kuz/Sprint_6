@@ -1,5 +1,14 @@
 import allure
+import logging
 from selenium.webdriver.common.by import By
+from selenium.common.exceptions import (
+    ElementClickInterceptedException, 
+    ElementNotInteractableException, 
+    StaleElementReferenceException,
+    TimeoutException,
+    NoSuchElementException,
+    WebDriverException
+)
 
 from locators.order_page_locators import OrderPageLocators
 from pages.base_page import BasePage
@@ -31,8 +40,7 @@ class OrderPage(BasePage):
         element.clear()
         element.send_keys(text)
         # Ждем появления выпадающего списка и кликаем на нужную станцию
-        import time
-        time.sleep(1)
+        self.wait_for_element_clickable(OrderPageLocators.metro)
         self.click_button(OrderPageLocators.metro)
 
     @allure.step('Заполнение поля Номер телефона')
@@ -53,12 +61,11 @@ class OrderPage(BasePage):
             self.send_metro_station_to_metro_station_field(user[4])
             self.send_telephone_number_to_telephone_number_field(user[5])
             self.click_on_the_next_button()
-        except Exception as e:
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException, TimeoutException) as e:
             # Если возникла ошибка, логируем и пробуем альтернативный подход
-            print(f"Ошибка при заполнении формы: {e}")
+            logging.warning(f"Ошибка при заполнении формы: {e}")
             # Пробуем заполнить поля еще раз с дополнительными ожиданиями
-            import time
-            time.sleep(2)
+            self.wait_for_page_ready(5)
             self.send_name_to_name_field(user[1])
             self.send_last_name_to_last_name_field(user[2])
             self.send_address_to_address_field(user[3])
@@ -78,92 +85,85 @@ class OrderPage(BasePage):
         element.send_keys("\n")
         
         # Ждем и принудительно закрываем календарь
-        import time
-        time.sleep(1)
+        self.wait_for_page_ready(5)
         
         # Принудительно закрываем календарь через JavaScript
         try:
             # Пробуем закрыть календарь через Escape
-            self.driver.execute_script("document.querySelector('input[placeholder*=\"Когда привезти\"]').blur();")
-            time.sleep(0.5)
+            self.blur_element_by_placeholder("Когда привезти")
+            self.wait_for_page_ready(2)
 
             # Пробуем найти и закрыть react-datepicker__tab-loop
-            self.driver.execute_script("""
-                var tabLoop = document.querySelector('.react-datepicker__tab-loop');
-                if (tabLoop) {
-                    tabLoop.style.display = 'none';
-                }
-            """)
-            time.sleep(0.5)
+            self.hide_element_by_class("react-datepicker__tab-loop")
+            self.wait_for_page_ready(2)
             
-        except Exception:
+        except WebDriverException:
             pass
         
         # Теперь кликаем на следующее поле (Срок аренды)
         try:
             self.click_button(OrderPageLocators.rent_period_field)
-            time.sleep(0.5)
-        except Exception:
+            self.wait_for_page_ready(2)
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException):
             # Если не удалось кликнуть на поле аренды, пробуем через JavaScript
             try:
-                self.driver.execute_script("document.querySelector('.Dropdown-root').click();")
-                time.sleep(0.5)
-            except Exception:
+                self.click_element_by_class("Dropdown-root")
+                self.wait_for_page_ready(2)
+            except WebDriverException:
                 # Если и это не работает, пробуем кликнуть на любое другое поле формы
                 try:
                     self.click_button(OrderPageLocators.comment_field)
-                    time.sleep(0.5)
-                except Exception:
+                    self.wait_for_page_ready(2)
+                except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException):
                     # Если ничего не работает, просто ждем
-                    time.sleep(2)
+                    self.wait_for_page_ready(5)
 
     @allure.step('Заполнение поля Срок аренды')
     def period_time(self):
         # Ждем немного перед кликом на dropdown
-        import time
-        time.sleep(1)
+        self.wait_for_page_ready(5)
         
         # Принудительно кликаем на dropdown для активации
         try:
             # Сначала пробуем кликнуть на Dropdown-root через JavaScript
-            self.driver.execute_script("document.querySelector('.Dropdown-root').click();")
-            time.sleep(0.5)
-        except Exception:
+            self.click_element_by_class("Dropdown-root")
+            self.wait_for_page_ready(2)
+        except WebDriverException:
             try:
                 # Если не найден Dropdown-root, пробуем Dropdown-control
-                self.driver.execute_script("document.querySelector('.Dropdown-control').click();")
-                time.sleep(0.5)
-            except Exception:
+                self.click_element_by_class("Dropdown-control")
+                self.wait_for_page_ready(2)
+            except WebDriverException:
                 # Если не найдены, используем обычный клик
                 self.click_button(OrderPageLocators.rent_period_field)
-                time.sleep(0.5)
+                self.wait_for_page_ready(2)
         
         # Ждем появления dropdown меню
-        time.sleep(1)
+        self.wait_for_page_ready(5)
         
         # Ждем появления dropdown меню
         try:
             self.wait_until_visible((By.XPATH, "//div[@class='Dropdown-menu']"), timeout=5)
-        except:
+        except TimeoutException:
             pass  # Если меню уже открыто, продолжаем
         
         # Выбираем "сутки" - первую опцию в списке
         try:
             self.click_button(OrderPageLocators.rent_period_one_day)
-        except Exception:
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
             # Если не найдено "сутки", выбираем первую опцию в списке
             try:
-                self.click_button((By.XPATH, "//div[@class='Dropdown-option'][1]"))
-            except Exception:
+                self.click_element_by_xpath("//div[@class='Dropdown-option'][1]")
+            except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
                 # Если и это не работает, пробуем кликнуть на любой элемент dropdown через JavaScript
                 try:
-                    self.driver.execute_script("document.querySelector('.Dropdown-option').click();")
-                except Exception:
+                    self.click_element_by_class("Dropdown-option")
+                except WebDriverException:
                     # Последняя попытка - кликнуть на любой элемент dropdown
                     self.click_button((By.XPATH, "//div[contains(@class, 'Dropdown-option')]"))
         
         # Ждем закрытия dropdown меню
-        time.sleep(1)
+        self.wait_for_page_ready(5)
 
     @allure.step('Заполнение поля Цвет самоката')
     def select_color_scooter(self):
@@ -179,9 +179,8 @@ class OrderPage(BasePage):
         try:
             # Пробуем основной локатор
             self.click_button(OrderPageLocators.order_button)
-        except Exception:
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
             # Если основной локатор не работает, пробуем альтернативные
-            from selenium.webdriver.common.by import By
             alternative_locators = [
                 (By.XPATH, "//button[text()='Заказать']"),
                 (By.XPATH, "//div[@class='Order_Buttons__1xGrp']//button[last()]"),
@@ -192,7 +191,7 @@ class OrderPage(BasePage):
                 try:
                     self.click_button(locator)
                     break
-                except Exception:
+                except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
                     continue
 
     @allure.step('''Заполнение данных на странице "Про аренду"
@@ -204,12 +203,11 @@ class OrderPage(BasePage):
             self.select_color_scooter()
             self.send_comment_to_comment_field(text[7])
             self.click_order_button()
-        except Exception as e:
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException, TimeoutException) as e:
             # Если возникла ошибка, логируем и пробуем альтернативный подход
-            print(f"Ошибка при заполнении формы аренды: {e}")
+            logging.warning(f"Ошибка при заполнении формы аренды: {e}")
             # Пробуем заполнить поля еще раз с дополнительными ожиданиями
-            import time
-            time.sleep(2)
+            self.wait_for_page_ready(5)
             self.send_deliver_to_deliver_order_field(text[6])
             self.period_time()
             self.select_color_scooter()
@@ -219,13 +217,12 @@ class OrderPage(BasePage):
     @allure.step('Клик на кнопку Да')
     def confirm_order_scooter(self):
         # Ждем появления окна подтверждения
-        import time
-        time.sleep(2)
+        self.wait_for_element_clickable(OrderPageLocators.yes_button, 10)
         
         # Пробуем найти и кликнуть кнопку "Да"
         try:
             self.click_button(OrderPageLocators.yes_button)
-        except Exception:
+        except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
             # Если основной локатор не работает, пробуем альтернативные
             alternative_locators = [
                 (By.XPATH, "//button[contains(text(), 'Да')]"),
@@ -237,7 +234,7 @@ class OrderPage(BasePage):
                 try:
                     self.click_button(locator)
                     break
-                except Exception:
+                except (ElementClickInterceptedException, ElementNotInteractableException, StaleElementReferenceException, NoSuchElementException):
                     continue
 
     @allure.step('''Заполнение формы "Для кого самокат", "Про аренду" и подтверждение заказа''')

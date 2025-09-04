@@ -1,7 +1,7 @@
 import allure
-import time
 from pages.main_page import HeaderPage, MainPage
-from locators.homepage_locators import HeaderLocators
+from pages.order_page import OrderPage
+from helpers.data import Users
 
 
 class TestLogos:
@@ -19,13 +19,13 @@ class TestLogos:
         main_page.accept_cookies()
         
         # Запоминаем текущий URL
-        initial_url = driver.current_url
+        initial_url = main_page.get_current_url()
         
         # Кликаем по логотипу Самоката
         header_page.click_scooter_logo()
         
         # Проверяем, что URL не изменился (остались на главной странице)
-        current_url = driver.current_url
+        current_url = main_page.get_current_url()
         assert current_url == initial_url, f"URL изменился после клика по логотипу Самоката: {current_url}"
 
     @allure.title('Проверка редиректа по логотипу Яндекса')
@@ -38,41 +38,42 @@ class TestLogos:
         main_page.accept_cookies()
         
         # Запоминаем количество окон до клика
-        initial_windows_count = len(driver.window_handles)
+        initial_windows_count = main_page.get_windows_count()
         
         # Кликаем по логотипу Яндекса
         header_page.click_yandex_logo()
         
         # Ждем открытия новой вкладки
-        time.sleep(3)
+        main_page.wait_for_new_window(initial_windows_count)
         
         # Проверяем, что открылась новая вкладка
-        new_windows_count = len(driver.window_handles)
+        new_windows_count = main_page.get_windows_count()
         assert new_windows_count > initial_windows_count, "Новая вкладка не открылась"
         
         # Переключаемся на новую вкладку
         header_page.go_to_new_tab()
         
+        # Ждем загрузки страницы в новой вкладке
+        main_page.wait_for_page_ready(10)
+        
+        # Дополнительно ждем, пока URL изменится с about:blank
+        main_page.wait_for_url_change_from_about_blank(10)
+        
         # Проверяем URL новой вкладки
-        current_url = driver.current_url
+        current_url = main_page.get_current_url()
         assert "dzen.ru" in current_url or "yandex.ru" in current_url, \
             f"Новая вкладка не содержит ожидаемый URL: {current_url}"
         
         # Проверяем заголовок страницы
-        try:
-            page_title = driver.title
-            assert "Дзен" in page_title or "Яндекс" in page_title or "Yandex" in page_title, \
-                f"Заголовок страницы не содержит ожидаемый текст: {page_title}"
-        except Exception:
-            # Если заголовок не загрузился сразу, это нормально
-            pass
+        # Ждем загрузки заголовка страницы
+        main_page.wait_for_page_title_loaded()
+        page_title = main_page.get_page_title()
+        assert "Дзен" in page_title or "Яндекс" in page_title or "Yandex" in page_title, \
+            f"Заголовок страницы не содержит ожидаемый текст: {page_title}"
 
     @allure.title('Проверка редиректа по логотипу Самоката со страницы заказа')
     @allure.description('Проверяем, что клик по логотипу Самоката со страницы заказа возвращает на главную страницу')
     def test_scooter_logo_redirect_from_order_page(self, driver):
-        from pages.order_page import OrderPage
-        from helpers.data import Users
-        
         header_page = HeaderPage(driver)
         main_page = MainPage(driver)
         order_page = OrderPage(driver)
@@ -90,7 +91,7 @@ class TestLogos:
         header_page.click_scooter_logo()
         
         # Проверяем, что вернулись на главную страницу
-        current_url = driver.current_url
+        current_url = main_page.get_current_url()
         assert "order" not in current_url, f"Не вернулись на главную страницу: {current_url}"
 
     @allure.title('Проверка атрибутов логотипов')
@@ -102,21 +103,17 @@ class TestLogos:
         # Принимаем cookies
         main_page.accept_cookies()
         
-        # Проверяем атрибуты логотипов
-        scooter_logo = header_page.find_and_wait_locator(HeaderLocators.scooter_logo)
-        yandex_logo = header_page.find_and_wait_locator(HeaderLocators.yandex_logo)
-        
         # Проверяем, что логотипы являются ссылками
-        assert scooter_logo.tag_name == 'a', f"Логотип Самоката не является ссылкой: {scooter_logo.tag_name}"
-        assert yandex_logo.tag_name == 'a', f"Логотип Яндекса не является ссылкой: {yandex_logo.tag_name}"
+        assert header_page.is_logo_link('scooter'), "Логотип Самоката не является ссылкой"
+        assert header_page.is_logo_link('yandex'), "Логотип Яндекса не является ссылкой"
         
         # Проверяем target="_blank" для логотипа Яндекса
-        yandex_target = yandex_logo.get_attribute('target')
+        yandex_target = header_page.get_logo_target('yandex')
         assert yandex_target == '_blank', f"Логотип Яндекса не имеет target='_blank': {yandex_target}"
         
         # Проверяем href атрибуты
-        scooter_href = scooter_logo.get_attribute('href')
-        yandex_href = yandex_logo.get_attribute('href')
+        scooter_href = header_page.get_logo_href('scooter')
+        yandex_href = header_page.get_logo_href('yandex')
         
         assert scooter_href is not None, "Логотип Самоката не имеет href атрибута"
         assert yandex_href is not None, "Логотип Яндекса не имеет href атрибута"
